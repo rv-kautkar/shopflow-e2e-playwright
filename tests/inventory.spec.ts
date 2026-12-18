@@ -1,37 +1,36 @@
 import { test, expect } from '../fixtures/baseTest';
-import data from '../test-data/usersAndProducts.json';
+import testData from '../test-data/usersAndProducts.json';
 
-test.describe('Product Catalog Search & Filter Sorting', () => {
-  test.beforeEach(async ({ loginPage, inventoryPage }) => {
-    await loginPage.goto();
-    await loginPage.login(data.users.standard.username, data.users.standard.password);
-    await inventoryPage.assertLoaded();
+test.describe('Product Catalog & Sorting', () => {
+  test('sorts products by price Low to High @smoke', async ({ authenticatedInventoryPage }) => {
+    await authenticatedInventoryPage.sortBy('lohi');
+    const prices = await authenticatedInventoryPage.getProductPrices();
+    const expected = [...prices].sort((a, b) => a - b);
+    expect(prices).toEqual(expected);
   });
 
-  test('Filter products by Price: Low to High', async ({ inventoryPage }) => {
-    await inventoryPage.sortBy('lohi');
-    const prices = await inventoryPage.getAllProductPrices();
-    const sortedPrices = [...prices].sort((a, b) => a - b);
-    expect(prices).toEqual(sortedPrices);
+  test('sorts products by price High to Low @regression', async ({ authenticatedInventoryPage }) => {
+    await authenticatedInventoryPage.sortBy('hilo');
+    const prices = await authenticatedInventoryPage.getProductPrices();
+    const expected = [...prices].sort((a, b) => b - a);
+    expect(prices).toEqual(expected);
   });
 
-  test('Filter products by Price: High to Low', async ({ inventoryPage }) => {
-    await inventoryPage.sortBy('hilo');
-    const prices = await inventoryPage.getAllProductPrices();
-    const sortedPrices = [...prices].sort((a, b) => b - a);
-    expect(prices).toEqual(sortedPrices);
+  test('sorts products alphabetically Z to A @regression', async ({ authenticatedInventoryPage }) => {
+    await authenticatedInventoryPage.sortBy('za');
+    const names = await authenticatedInventoryPage.getProductNames();
+    const expected = [...names].sort((a, b) => b.localeCompare(a));
+    expect(names).toEqual(expected);
   });
 
-  test('Filter products by Name: Z to A', async ({ inventoryPage }) => {
-    await inventoryPage.sortBy('za');
-    const names = await inventoryPage.getAllProductNames();
-    const sortedNames = [...names].sort().reverse();
-    expect(names).toEqual(sortedNames);
-  });
+  test('discovers target product and updates cart badge on add/remove @smoke', async ({ authenticatedInventoryPage }) => {
+    const names = await authenticatedInventoryPage.getProductNames();
+    expect(names).toContain(testData.products.backpack);
 
-  test('Discover matching products in catalog by keyword', async ({ inventoryPage }) => {
-    const matches = await inventoryPage.findMatchingProducts('Sauce Labs');
-    expect(matches.length).toBeGreaterThanOrEqual(4);
-    expect(matches).toContain(data.products.backpack);
+    await authenticatedInventoryPage.addProductToCart(testData.products.backpack);
+    await expect(authenticatedInventoryPage.cartBadge).toHaveText('1');
+
+    await authenticatedInventoryPage.removeProductFromCart(testData.products.backpack);
+    await expect(authenticatedInventoryPage.cartBadge).toBeHidden();
   });
 });

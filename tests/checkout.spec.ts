@@ -1,59 +1,85 @@
 import { test, expect } from '../fixtures/baseTest';
-import data from '../test-data/usersAndProducts.json';
+import testData from '../test-data/usersAndProducts.json';
 
-test.describe('Cart Management & End-to-End Checkout', () => {
-  test.beforeEach(async ({ loginPage, inventoryPage }) => {
-    await loginPage.goto();
-    await loginPage.login(data.users.standard.username, data.users.standard.password);
-    await inventoryPage.assertLoaded();
-  });
-
-  test('@smoke Complete E2E checkout flow with multiple products', async ({
-    inventoryPage,
+test.describe('Cart & End-to-End Checkout', () => {
+  test('completes multi-item E2E checkout with accurate price math @smoke', async ({
+    authenticatedInventoryPage,
     cartPage,
     checkoutPage,
   }) => {
-    await inventoryPage.addProductToCart(data.products.backpack);
-    await inventoryPage.addProductToCart(data.products.bikeLight);
-    await expect(inventoryPage.cartBadge).toHaveText('2');
+    const item1 = testData.products.backpack;
+    const item2 = testData.products.bikeLight;
 
-    await inventoryPage.openCart();
-    await cartPage.assertItemInCart(data.products.backpack);
-    await cartPage.assertItemInCart(data.products.bikeLight);
+    const price1 = await authenticatedInventoryPage.getProductPriceByName(item1);
+    const price2 = await authenticatedInventoryPage.getProductPriceByName(item2);
+
+    await authenticatedInventoryPage.addProductToCart(item1);
+    await authenticatedInventoryPage.addProductToCart(item2);
+    await expect(authenticatedInventoryPage.cartBadge).toHaveText('2');
+
+    await authenticatedInventoryPage.openCart();
+    await cartPage.expectLoaded();
+    expect(await cartPage.getCartItemNames()).toEqual([item1, item2]);
 
     await cartPage.proceedToCheckout();
-    await checkoutPage.fillCustomerInfo(
-      data.checkout.valid.firstName,
-      data.checkout.valid.lastName,
-      data.checkout.valid.postalCode
-    );
+    await checkoutPage.fillCustomerInfo(testData.checkoutCustomer);
+
+    const summary = await checkoutPage.getPricingSummary();
+    const expectedSubtotal = Number((price1 + price2).toFixed(2));
+    expect(summary.subtotal).toBe(expectedSubtotal);
+    expect(Number((summary.subtotal + summary.tax).toFixed(2))).toBe(summary.total);
+
     await checkoutPage.finishOrder();
-    await checkoutPage.assertOrderSuccess();
+    await checkoutPage.expectOrderComplete();
   });
 
-  test('Remove product from cart updates cart item count', async ({
-    inventoryPage,
+  test('removes item from cart and updates count @regression', async ({
+    authenticatedInventoryPage,
     cartPage,
   }) => {
-    await inventoryPage.addProductToCart(data.products.backpack);
-    await inventoryPage.addProductToCart(data.products.fleeceJacket);
-    await inventoryPage.openCart();
+    await authenticatedInventoryPage.addProductToCart(testData.products.backpack);
+    await authenticatedInventoryPage.addProductToCart(testData.products.boltTShirt);
+    await authenticatedInventoryPage.openCart();
+    await cartPage.expectLoaded();
 
-    await cartPage.removeItem(data.products.backpack);
-    await expect(cartPage.cartItems).toHaveCount(1);
-    await cartPage.assertItemInCart(data.products.fleeceJacket);
+    await cartPage.removeItem(testData.products.backpack);
+    expect(await cartPage.getCartItemNames()).toEqual([testData.products.boltTShirt]);
+    await expect(cartPage.cartBadge).toHaveText('1');
   });
 
-  test('@negative Checkout blocks progression when postal code is missing', async ({
-    inventoryPage,
+  test('blocks checkout when postal code is missing @regression', async ({
+    authenticatedInventoryPage,
     cartPage,
     checkoutPage,
   }) => {
-    await inventoryPage.addProductToCart(data.products.backpack);
-    await inventoryPage.openCart();
+    await authenticatedInventoryPage.addProductToCart(testData.products.fleeceJacket);
+    await authenticatedInventoryPage.openCart();
     await cartPage.proceedToCheckout();
 
-    await checkoutPage.fillCustomerInfo('Aarav', 'Sharma', '');
-    await checkoutPage.assertValidationError('Error: Postal Code is required');
+    await checkoutPage.fillCustomerInfo({
+      firstName: testData.checkoutCustomer.firstName,
+      lastName: testData.checkoutCustomer.lastName,
+      postalCode: '',
+    });
+
+    await checkoutPage.expectValidationError(testData.errorMessages.postalCodeRequired);
+  });
+
+  test('blocks checkout when first name is missing @regression', async ({
+    authenticatedInventoryPage,
+    cartPage,
+    checkoutPage,
+  }) => {
+    await authenticatedInventoryPage.addProductToCart(testData.products.bikeLight);
+    await authenticatedInventoryPage.openCart();
+    await cartPage.proceedToCheckout();
+
+    await checkoutPage.fillCustomerInfo({
+      firstName: '',
+      lastName: testData.checkoutCustomer.lastName,
+      postalCode: testData.checkoutCustomer.postalCode,
+    });
+
+    await checkoutPage.expectValidationError(testData.errorMessages.firstNameRequired);
   });
 });

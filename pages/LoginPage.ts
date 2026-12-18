@@ -17,6 +17,7 @@ export class LoginPage {
 
   async goto(): Promise<void> {
     await this.page.goto('/');
+    await expect(this.loginButton).toBeVisible();
   }
 
   async login(username: string, password: string): Promise<void> {
@@ -25,8 +26,8 @@ export class LoginPage {
     await this.loginButton.click();
   }
 
-  async assertErrorMessage(expectedMessage: string): Promise<void> {
+  async expectErrorMessage(expectedText: string): Promise<void> {
     await expect(this.errorBanner).toBeVisible();
-    await expect(this.errorBanner).toContainText(expectedMessage);
+    await expect(this.errorBanner).toContainText(expectedText);
   }
 }
