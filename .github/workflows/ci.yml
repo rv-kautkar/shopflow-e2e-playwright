@@ -1,4 +1,4 @@
-name: E-Commerce UI Automation CI
+name: Playwright E2E CI
 
 on:
   push:
@@ -6,12 +6,24 @@ on:
   pull_request:
     branches: [main]
   schedule:
-    - cron: '0 3 * * *'
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: 'pages'
+  cancel-in-progress: false
 
 jobs:
   e2e-tests:
+    name: Run Playwright E2E Suite
     timeout-minutes: 20
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -20,32 +32,58 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: 'npm'
 
       - name: Install dependencies
-        run: npm ci
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
 
-      - name: Install Playwright Browsers
-        run: npx playwright install --with-deps
-
-      - name: TypeScript typecheck
+      - name: Run TypeScript typecheck
         run: npm run typecheck
 
-      - name: Run Playwright E2E Tests (Parallel)
-        run: npm test
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps
 
-      - name: Upload Playwright HTML Report
+      - name: Run Playwright tests
+        run: npm test
+        env:
+          CI: true
+          BASE_URL: https://www.saucedemo.com
+
+      - name: Upload Playwright HTML Report artifact
+        if: always()
         uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
         with:
           name: playwright-html-report
           path: playwright-report/
           retention-days: 14
 
-      - name: Upload Allure Results
+      - name: Upload Allure Results artifact
+        if: always()
         uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
         with:
           name: allure-results
           path: allure-results/
           retention-days: 14
+
+      - name: Upload Pages artifact for Live Demo Report
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && always()
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: playwright-report/
+
+  deploy-report:
+    name: Deploy Live HTML Report to GitHub Pages
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: e2e-tests
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
