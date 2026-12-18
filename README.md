@@ -137,5 +137,4 @@ MIT
 **Ritesh Kautkar**
 - LinkedIn: https://www.linkedin.com/in/rv-kautkar
 - GitHub: https://github.com/rv-kautkar
-- Portfolio: https://rv-kautkar.github.io
 - Email: kautkar.r.v@gmail.com
