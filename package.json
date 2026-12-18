@@ -1,21 +1,36 @@
 {
-  "name": "ecommerce-e2e-ui-framework",
+  "name": "shopflow-e2e-playwright",
   "version": "1.0.0",
-  "description": "Production-style E-Commerce E2E UI Automation Framework using Playwright, TypeScript, POM, Allure Reports, and GitHub Actions",
+  "description": "End-to-End UI test automation framework for e-commerce workflows built with Playwright, TypeScript, Page Object Model, Allure/HTML reporting, and GitHub Actions CI/CD.",
   "scripts": {
     "test": "playwright test",
     "test:chromium": "playwright test --project=chromium",
+    "test:smoke": "playwright test --grep @smoke",
+    "test:regression": "playwright test --grep @regression",
     "test:headed": "playwright test --headed",
-    "test:record": "RECORD_VIDEO=true playwright test --project=chromium",
+    "test:ui": "playwright test --ui",
+    "typecheck": "tsc --noEmit",
     "report:html": "playwright show-report",
-    "report:allure": "allure generate allure-results --clean -o allure-report && allure open allure-report",
-    "typecheck": "tsc --noEmit"
+    "report:allure": "allure generate allure-results --clean -o allure-report && allure open allure-report"
   },
+  "keywords": [
+    "playwright",
+    "typescript",
+    "e2e-testing",
+    "page-object-model",
+    "qa-automation",
+    "sdet",
+    "allure-report",
+    "github-actions"
+  ],
+  "author": "Ritesh Kautkar",
+  "license": "MIT",
   "devDependencies": {
     "@playwright/test": "^1.49.0",
     "@types/node": "^22.10.0",
-    "allure-commandline": "^2.30.0",
+    "allure-commandline": "^2.32.0",
     "allure-playwright": "^3.0.7",
+    "dotenv": "^16.4.7",
     "typescript": "^5.7.2"
   }
 }
